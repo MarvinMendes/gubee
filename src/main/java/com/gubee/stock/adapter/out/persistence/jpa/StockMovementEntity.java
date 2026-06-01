@@ -30,6 +30,9 @@ public class StockMovementEntity {
     @Column(name = "sku", nullable = false, length = 128)
     private String sku;
 
+    @Column(name = "marketplace", length = 64)
+    private String marketplace;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "movement_type", nullable = false, length = 32)
     private MovementType movementType;
@@ -42,6 +45,9 @@ public class StockMovementEntity {
 
     @Column(name = "source", length = 64)
     private String source;
+
+    @Column(name = "flags", length = 64)
+    private String flags;
 
     @Column(name = "occurred_at", nullable = false)
     private OffsetDateTime occurredAt;
@@ -58,18 +64,20 @@ public class StockMovementEntity {
         entity.eventId = movement.eventId();
         entity.accountId = movement.accountId();
         entity.sku = movement.sku();
+        entity.marketplace = movement.marketplace();
         entity.movementType = movement.type();
         entity.quantityChange = movement.quantityChange();
         entity.balanceAfter = movement.balanceAfter();
         entity.source = movement.source();
+        entity.flags = movement.flags();
         entity.occurredAt = movement.occurredAt();
         entity.processedAt = movement.processedAt() != null ? movement.processedAt() : OffsetDateTime.now();
         return entity;
     }
 
     public StockMovement toDomain() {
-        return new StockMovement(id, eventId, accountId, sku, movementType, quantityChange,
-                balanceAfter, source, occurredAt, processedAt);
+        return new StockMovement(id, eventId, accountId, sku, marketplace, movementType, quantityChange,
+                balanceAfter, source, flags, occurredAt, processedAt);
     }
 
     public Long getId() {

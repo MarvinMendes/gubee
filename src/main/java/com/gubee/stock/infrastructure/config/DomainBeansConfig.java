@@ -1,5 +1,7 @@
 package com.gubee.stock.infrastructure.config;
 
+import com.gubee.stock.domain.port.out.MarketplaceStockProjectionRepository;
+import com.gubee.stock.domain.port.out.OrderStateRepository;
 import com.gubee.stock.domain.port.out.ProcessedEventRepository;
 import com.gubee.stock.domain.port.out.StockBalanceRepository;
 import com.gubee.stock.domain.port.out.StockMovementRepository;
@@ -18,7 +20,14 @@ public class DomainBeansConfig {
     StockReconciliationService stockReconciliationService(
             StockBalanceRepository balanceRepository,
             StockMovementRepository movementRepository,
-            ProcessedEventRepository processedEventRepository) {
-        return new StockReconciliationService(balanceRepository, movementRepository, processedEventRepository);
+            ProcessedEventRepository processedEventRepository,
+            OrderStateRepository orderStateRepository,
+            MarketplaceStockProjectionRepository projectionRepository) {
+        return new StockReconciliationService(
+                balanceRepository,
+                movementRepository,
+                processedEventRepository,
+                orderStateRepository,
+                projectionRepository);
     }
 }

@@ -38,8 +38,8 @@ class EventsControllerTest {
     private StockEventPublisher publisher;
 
     @Test
-    void shouldAcceptValidEvent() throws Exception {
-        StockEventMessage message = new StockEventMessage(
+    void shouldAcceptOrderCreated() throws Exception {
+        StockEventMessage.OrderCreated message = new StockEventMessage.OrderCreated(
                 "evt-001",
                 StockEventMessage.EventType.ORDER_CREATED,
                 OffsetDateTime.parse("2026-05-28T10:00:00Z"),
@@ -64,7 +64,56 @@ class EventsControllerTest {
     }
 
     @Test
-    void shouldReturn400WhenPayloadIsInvalid() throws Exception {
+    void shouldAcceptStockAdjusted() throws Exception {
+        String payload = """
+                {
+                  "eventId": "evt-003",
+                  "type": "STOCK_ADJUSTED",
+                  "occurredAt": "2026-05-28T10:10:00Z",
+                  "accountId": "account-001",
+                  "sku": "ABC-123",
+                  "available": 10,
+                  "reason": "manual_adjustment"
+                }
+                """;
+
+        mockMvc.perform(post("/events")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.eventId").value("evt-003"));
+
+        ArgumentCaptor<StockEvent> captor = ArgumentCaptor.forClass(StockEvent.class);
+        verify(publisher).publish(captor.capture());
+        assertThat(captor.getValue()).isInstanceOf(StockEvent.StockAdjusted.class);
+    }
+
+    @Test
+    void shouldAcceptStockSyncSent() throws Exception {
+        String payload = """
+                {
+                  "eventId": "evt-004",
+                  "type": "STOCK_SYNC_SENT",
+                  "occurredAt": "2026-05-28T10:15:00Z",
+                  "marketplace": "MERCADO_LIVRE",
+                  "accountId": "account-001",
+                  "sku": "ABC-123",
+                  "quantitySent": 8
+                }
+                """;
+
+        mockMvc.perform(post("/events")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isAccepted());
+
+        ArgumentCaptor<StockEvent> captor = ArgumentCaptor.forClass(StockEvent.class);
+        verify(publisher).publish(captor.capture());
+        assertThat(captor.getValue()).isInstanceOf(StockEvent.StockSyncSent.class);
+    }
+
+    @Test
+    void shouldReturn400WhenOrderCreatedIsInvalid() throws Exception {
         String invalid = """
                 {
                   "type": "ORDER_CREATED",

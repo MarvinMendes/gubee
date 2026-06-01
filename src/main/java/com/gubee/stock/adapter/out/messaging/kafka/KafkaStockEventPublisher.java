@@ -13,9 +13,10 @@ import java.time.OffsetDateTime;
 
 /**
  * Outbound adapter implementing the {@link StockEventPublisher} port.
- * Partition key is {@code accountId|sku} so events for the same logical
- * key always land on the same partition - this is what guarantees ordering
- * across REST and Kafka.
+ * Partition key is {@code accountId|sku} for every event type (including
+ * marketplace-agnostic events like {@code STOCK_ADJUSTED}) so that all
+ * events touching the same logical stock entry land on the same partition.
+ * This is what guarantees ordering across REST and Kafka.
  */
 @Component
 public class KafkaStockEventPublisher implements StockEventPublisher {
@@ -34,7 +35,8 @@ public class KafkaStockEventPublisher implements StockEventPublisher {
     public void publish(StockEvent event) {
         String key = partitionKey(event.accountId(), event.sku());
         StockEventMessage message = toMessage(event);
-        log.debug("Publishing event eventId={} key={} topic={}", event.eventId(), key, properties.topics().stockEvents());
+        log.debug("Publishing event eventId={} type={} key={} topic={}",
+                event.eventId(), message.type(), key, properties.topics().stockEvents());
         kafkaTemplate.send(properties.topics().stockEvents(), key, message);
     }
 
@@ -43,17 +45,59 @@ public class KafkaStockEventPublisher implements StockEventPublisher {
     }
 
     private static StockEventMessage toMessage(StockEvent event) {
-        if (event instanceof StockEvent.OrderCreated o) {
-            return new StockEventMessage(
-                    o.eventId(),
+        OffsetDateTime occurredAt = nonNullOccurred(event.occurredAt());
+        if (event instanceof StockEvent.OrderCreated e) {
+            return new StockEventMessage.OrderCreated(
+                    e.eventId(),
                     StockEventMessage.EventType.ORDER_CREATED,
-                    nonNullOccurred(o.occurredAt()),
-                    o.marketplace(),
-                    o.accountId(),
-                    o.externalOrderId(),
-                    o.sku(),
-                    o.quantity()
-            );
+                    occurredAt,
+                    e.marketplace(),
+                    e.accountId(),
+                    e.externalOrderId(),
+                    e.sku(),
+                    e.quantity());
+        }
+        if (event instanceof StockEvent.OrderCancelled e) {
+            return new StockEventMessage.OrderCancelled(
+                    e.eventId(),
+                    StockEventMessage.EventType.ORDER_CANCELLED,
+                    occurredAt,
+                    e.marketplace(),
+                    e.accountId(),
+                    e.externalOrderId(),
+                    e.sku(),
+                    e.quantity());
+        }
+        if (event instanceof StockEvent.StockAdjusted e) {
+            return new StockEventMessage.StockAdjusted(
+                    e.eventId(),
+                    StockEventMessage.EventType.STOCK_ADJUSTED,
+                    occurredAt,
+                    e.accountId(),
+                    e.sku(),
+                    e.available(),
+                    e.reason());
+        }
+        if (event instanceof StockEvent.StockSyncSent e) {
+            return new StockEventMessage.StockSyncSent(
+                    e.eventId(),
+                    StockEventMessage.EventType.STOCK_SYNC_SENT,
+                    occurredAt,
+                    e.marketplace(),
+                    e.accountId(),
+                    e.sku(),
+                    e.quantitySent());
+        }
+        if (event instanceof StockEvent.MarketplaceStockRestored e) {
+            return new StockEventMessage.MarketplaceStockRestored(
+                    e.eventId(),
+                    StockEventMessage.EventType.MARKETPLACE_STOCK_RESTORED,
+                    occurredAt,
+                    e.marketplace(),
+                    e.accountId(),
+                    e.externalOrderId(),
+                    e.sku(),
+                    e.quantity());
         }
         throw new IllegalStateException("Unsupported event type: " + event.getClass().getSimpleName());
     }

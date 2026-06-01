@@ -28,4 +28,15 @@ public class StockMovementRepositoryAdapter implements StockMovementRepository {
                 .map(StockMovementEntity::toDomain)
                 .getContent();
     }
+
+    @Override
+    public List<StockMovement> findFlagged(String accountId, String sku, int page, int size) {
+        return jpa.findFlagged(blankToNull(accountId), blankToNull(sku), PageRequest.of(page, size))
+                .map(StockMovementEntity::toDomain)
+                .getContent();
+    }
+
+    private static String blankToNull(String value) {
+        return (value == null || value.isBlank()) ? null : value;
+    }
 }
